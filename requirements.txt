@@ -1,0 +1,3 @@
+#SDK依赖
+websockets
+aiohttp          # (我们稍后在适配器中会用到它)
