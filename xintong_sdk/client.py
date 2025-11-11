@@ -13,9 +13,10 @@ class XintongClient:
     负责处理 WebSocket 连接、Agent 注册、消息路由和异步响应。
     """
     
-    def __init__(self, agent_id: str, core_uri: str = "ws://localhost:8000"):
+    def __init__(self, agent_id: str, core_uri: str = "ws://localhost:8000", token: str = None):
         self.agent_id = agent_id
         self.core_uri = f"{core_uri}/ws/{self.agent_id}" # 路径包含 agent_id
+        self.token = token # <-- 新增这一行
         
         self.ws: websockets.WebSocketClientProtocol = None
         self._is_connected = False
@@ -38,8 +39,21 @@ class XintongClient:
             return
 
         try:
-            # 1. 连接
-            self.ws = await websockets.connect(self.core_uri)
+            # --- 新增：构建认证头部 ---
+            headers = {}
+            if self.token:
+                headers["Authorization"] = f"Bearer {self.token}"
+            else:
+                # 我们现在将“警告”升级为“错误”，因为 Core 已经需要 Token
+                print(f"[{self.agent_id}] 错误: 未提供 token。连接将被拒绝。")
+                # (或者我们可以直接 'raise ValueError("Token is required")')
+            # --- 结束 ---
+
+            # 1. 连接 (并发送头部)
+            self.ws = await websockets.connect(
+                self.core_uri,
+                extra_headers=headers # <-- 新增这一行
+            )
             
             # 2. 发送 register 消息 (遵循 README 规范)
             register_msg = {
